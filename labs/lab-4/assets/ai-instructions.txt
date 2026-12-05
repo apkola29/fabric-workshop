@@ -1,0 +1,3 @@
+On-time orders
+An order is on time if it is Completed and shipped on or before its promised ship date.
+Use 1 - [Late Order %] for the share of on-time orders. Do not divide by all orders: cancelled and open orders are neither on time nor late.

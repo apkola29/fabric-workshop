@@ -1,0 +1,65 @@
+// The eight business measures for the semantic model (Lab 4).
+
+DEFINE
+    /// Revenue the business recognizes. Completed orders only, after discounts, excluding tax and shipping, minus refunds for returned items. Cancelled and Open orders are never revenue.
+    MEASURE 'sales'[Net Revenue] =
+        VAR _lines =
+            CALCULATE ( SUM ( 'sales'[net_amount] ), 'orders'[order_status] = "Completed" )
+        VAR _refunds =
+            CALCULATE ( SUM ( 'returns'[refund_amount] ), 'orders'[order_status] = "Completed" )
+        RETURN
+            _lines - _refunds
+
+    /// Number of orders that shipped (status Completed). Cancelled and Open orders are not counted.
+    MEASURE 'orders'[Completed Orders] =
+        CALCULATE ( DISTINCTCOUNT ( 'orders'[order_id] ), 'orders'[order_status] = "Completed" )
+
+    /// Customers who placed at least one Completed order in the period analyzed. Not the same as account_status = Active, which only means the online account is enabled.
+    MEASURE 'orders'[Active Customers] =
+        CALCULATE ( DISTINCTCOUNT ( 'orders'[customer_id] ), 'orders'[order_status] = "Completed" )
+
+    /// Net Revenue divided by Completed Orders. Use this for order value. It is not an average of order lines.
+    MEASURE 'orders'[Average Order Value] =
+        DIVIDE ( [Net Revenue], [Completed Orders] )
+
+    /// Units on order lines of Completed orders.
+    MEASURE 'sales'[Units Sold] =
+        CALCULATE ( SUM ( 'sales'[quantity] ), 'orders'[order_status] = "Completed" )
+
+    /// Units returned from Completed orders.
+    MEASURE 'returns'[Units Returned] =
+        CALCULATE ( SUM ( 'returns'[return_quantity] ), 'orders'[order_status] = "Completed" )
+
+    /// Share of units sold that came back: Units Returned divided by Units Sold, Completed orders only.
+    MEASURE 'returns'[Return Rate] =
+        DIVIDE ( [Units Returned], [Units Sold] )
+
+    /// Share of Completed orders that shipped after their promised ship date. Cancelled and Open orders are not evaluated.
+    MEASURE 'orders'[Late Order %] =
+        VAR _late =
+            SUMX (
+                'orders',
+                IF (
+                    'orders'[order_status] = "Completed"
+                        && 'orders'[shipped_date] > 'orders'[promised_ship_date],
+                    1,
+                    0
+                )
+            )
+        RETURN
+            DIVIDE ( _late, [Completed Orders] )
+
+// Check: one row per fiscal year.
+EVALUATE
+SUMMARIZECOLUMNS (
+    'dates'[fiscal_year],
+    "Net Revenue", [Net Revenue],
+    "Completed Orders", [Completed Orders],
+    "Active Customers", [Active Customers],
+    "Average Order Value", [Average Order Value],
+    "Units Sold", [Units Sold],
+    "Units Returned", [Units Returned],
+    "Return Rate", [Return Rate],
+    "Late Order %", [Late Order %]
+)
+ORDER BY 'dates'[fiscal_year]
